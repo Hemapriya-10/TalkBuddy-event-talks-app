@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A premium tracker for Google Cloud BigQuery Release Notes, allowing you to browse, search, and instantly tweet updates.">
+  <title>BigQuery Release Pulse</title>
+  <!-- Google Fonts: Outfit for headers, Inter for body -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header>
+      <div class="logo-section">
+        <div class="logo-icon">
+          <!-- SVG for a modern analytics pulse logo -->
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <h1>BigQuery Release Pulse</h1>
+          <p>Real-time Google Cloud BigQuery Release Notes Tracker</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-refresh" class="btn-refresh" onclick="fetchUpdates()">
+          <!-- Refresh icon -->
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+          </svg>
+          <span>Refresh notes</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <div class="dashboard-grid">
+      
+      <!-- Filters Sidebar (Left) -->
+      <div class="dashboard-col">
+        <div class="col-card">
+          <div class="col-header">
+            <h2>
+              <!-- Filter icon -->
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="opacity: 0.8;">
+                <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z"/>
+              </svg>
+              Filters
+            </h2>
+          </div>
+          <div class="col-body">
+            <!-- Search -->
+            <div class="filter-group">
+              <span class="filter-group-title">Search Notes</span>
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+                <input type="text" id="search-input" placeholder="Type to search..." oninput="filterUpdates()">
+              </div>
+            </div>
+
+            <!-- Categories -->
+            <div class="filter-group">
+              <span class="filter-group-title">Filter by Category</span>
+              
+              <label class="filter-checkbox feat">
+                <input type="checkbox" id="cat-feature" value="Feature" checked onchange="filterUpdates()">
+                <div class="checkbox-custom"></div>
+                <span>Features</span>
+                <span class="badge-count" id="count-feature">0</span>
+              </label>
+
+              <label class="filter-checkbox anon">
+                <input type="checkbox" id="cat-announcement" value="Announcement" checked onchange="filterUpdates()">
+                <div class="checkbox-custom"></div>
+                <span>Announcements</span>
+                <span class="badge-count" id="count-announcement">0</span>
+              </label>
+
+              <label class="filter-checkbox chng">
+                <input type="checkbox" id="cat-changed" value="Changed" checked onchange="filterUpdates()">
+                <div class="checkbox-custom"></div>
+                <span>Changes</span>
+                <span class="badge-count" id="count-changed">0</span>
+              </label>
+
+              <label class="filter-checkbox fixd">
+                <input type="checkbox" id="cat-fixed" value="Fixed" checked onchange="filterUpdates()">
+                <div class="checkbox-custom"></div>
+                <span>Fixes</span>
+                <span class="badge-count" id="count-fixed">0</span>
+              </label>
+
+              <label class="filter-checkbox depr">
+                <input type="checkbox" id="cat-deprecated" value="Deprecated" checked onchange="filterUpdates()">
+                <div class="checkbox-custom"></div>
+                <span>Deprecated</span>
+                <span class="badge-count" id="count-deprecated">0</span>
+              </label>
+            </div>
+            
+            <!-- Statistics Card -->
+            <div class="filter-group" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+              <span class="filter-group-title">Overview</span>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.25rem 0;">
+                <span style="color: var(--text-muted);">Total Parsed:</span>
+                <span id="stat-total" style="font-weight: 600;">0</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.25rem 0;">
+                <span style="color: var(--text-muted);">Visible:</span>
+                <span id="stat-visible" style="font-weight: 600; color: var(--accent-color);">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Release Notes Feed (Center) -->
+      <div class="dashboard-col">
+        <div class="col-card">
+          <div class="col-header">
+            <h2>
+              <!-- Document/Feed icon -->
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="opacity: 0.8;">
+                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+              </svg>
+              Release Timeline
+            </h2>
+          </div>
+          <div class="col-body" id="feed-container">
+            <!-- Dynamic Feed Content / Skeletons Go Here -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Tweet Composer (Right) -->
+      <div class="dashboard-col tweet-composer">
+        <div class="col-card">
+          <div class="col-header">
+            <h2>
+              <!-- Twitter / X icon -->
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="opacity: 0.8;">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              Tweet Composer
+            </h2>
+          </div>
+          <div class="col-body" style="display: flex; flex-direction: column;">
+            
+            <!-- Placeholder state -->
+            <div id="composer-placeholder" class="composer-preview-placeholder">
+              <svg viewBox="0 0 24 24">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              <p>Select a release note update from the feed to compose and draft a tweet.</p>
+            </div>
+
+            <!-- Active Composer Area -->
+            <div id="composer-active" class="composer-active-area" style="display: none;">
+              <div class="selected-reference-card">
+                <div class="ref-header">
+                  <span id="ref-category" class="badge">Feature</span>
+                  <span id="ref-date">June 17, 2026</span>
+                </div>
+                <div id="ref-text" class="ref-text">
+                  You can enable autonomous embedding generation...
+                </div>
+              </div>
+
+              <div class="tweet-textarea-wrapper">
+                <textarea id="tweet-content" class="tweet-textarea" placeholder="Draft your tweet here..." oninput="handleTextareaInput()"></textarea>
+              </div>
+
+              <!-- Options -->
+              <div class="tweet-options">
+                <label class="option-toggle">
+                  <span>Include link to release notes</span>
+                  <input type="checkbox" id="opt-include-link" checked onchange="regenerateTweetDraft()">
+                  <div class="toggle-switch"></div>
+                </label>
+                
+                <label class="option-toggle">
+                  <span>Include hashtag branding</span>
+                  <input type="checkbox" id="opt-include-hashtags" checked onchange="regenerateTweetDraft()">
+                  <div class="toggle-switch"></div>
+                </label>
+              </div>
+
+              <div class="composer-footer">
+                <span id="char-counter" class="char-counter">0 / 280</span>
+                <button id="btn-tweet" class="btn-tweet" onclick="publishTweet()">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                  </svg>
+                  <span>Tweet</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Main JavaScript Logic -->
+  <script>
+    // State variables
+    let allUpdates = [];
+    let activeUpdate = null;
+    let isUserEdited = false; // Track if user manually customized the tweet draft
+
+    // Toast Notifications
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      
+      // Select appropriate icon
+      let icon = '';
+      if (type === 'success') {
+        icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="var(--feat-color)"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+      } else {
+        icon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="var(--depr-color)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>';
+      }
+      
+      toast.innerHTML = `${icon} <span>${message}</span>`;
+      container.appendChild(toast);
+      
+      // Auto remove after 3.5 seconds
+      setTimeout(() => {
+        toast.style.animation = 'fadeOut 0.3s ease forwards';
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // Render Skeletons during Loading
+    function renderSkeletons() {
+      const feed = document.getElementById('feed-container');
+      feed.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        feed.innerHTML += `
+          <div class="skeleton-card">
+            <div class="update-card-header">
+              <div class="update-meta">
+                <div class="skeleton-badge skeleton-shimmer"></div>
+                <div class="skeleton-date skeleton-shimmer"></div>
+              </div>
+            </div>
+            <div class="skeleton-line skeleton-shimmer" style="margin-top: 8px;"></div>
+            <div class="skeleton-line skeleton-shimmer"></div>
+            <div class="skeleton-line short skeleton-shimmer"></div>
+          </div>
+        `;
+      }
+    }
+
+    // Fetch Release Notes from API
+    async function fetchUpdates() {
+      const btn = document.getElementById('btn-refresh');
+      btn.classList.add('loading');
+      btn.disabled = true;
+      renderSkeletons();
+      
+      try {
+        const response = await fetch('/api/updates');
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        
+        if (data.success) {
+          allUpdates = data.updates;
+          renderFeed(allUpdates);
+          updateCategoryStats(allUpdates);
+          showToast(`Successfully synced ${allUpdates.length} updates`);
+        } else {
+          throw new Error(data.error || 'Failed to fetch release notes');
+        }
+      } catch (err) {
+        console.error('Error fetching updates:', err);
+        showErrorState(err.message);
+        showToast('Error syncing updates', 'error');
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+
+    // Show Error UI State
+    function showErrorState(errorMsg) {
+      const feed = document.getElementById('feed-container');
+      feed.innerHTML = `
+        <div class="empty-state">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+          </svg>
+          <h3>Failed to Load Feed</h3>
+          <p>${errorMsg}</p>
+          <button class="btn-refresh" onclick="fetchUpdates()" style="margin-top: 1rem;">
+            <span>Retry Sync</span>
+          </button>
+        </div>
+      `;
+    }
+
+    // Update Sidebar Counts & Statistics
+    function updateCategoryStats(updates) {
+      const counts = {
+        Feature: 0,
+        Announcement: 0,
+        Changed: 0,
+        Fixed: 0,
+        Deprecated: 0
+      };
+      
+      updates.forEach(upd => {
+        if (counts.hasOwnProperty(upd.type)) {
+          counts[upd.type]++;
+        }
+      });
+      
+      document.getElementById('count-feature').textContent = counts.Feature;
+      document.getElementById('count-announcement').textContent = counts.Announcement;
+      document.getElementById('count-changed').textContent = counts.Changed;
+      document.getElementById('count-fixed').textContent = counts.Fixed;
+      document.getElementById('count-deprecated').textContent = counts.Deprecated;
+      
+      document.getElementById('stat-total').textContent = updates.length;
+    }
+
+    // Render the updates in the center feed
+    function renderFeed(updates) {
+      const feed = document.getElementById('feed-container');
+      
+      if (updates.length === 0) {
+        feed.innerHTML = `
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.604 10.604Z" />
+            </svg>
+            <h3>No updates found</h3>
+            <p>Try refining your search queries or category filters.</p>
+          </div>
+        `;
+        document.getElementById('stat-visible').textContent = 0;
+        return;
+      }
+      
+      feed.innerHTML = '';
+      updates.forEach(upd => {
+        const typeClass = upd.type.toLowerCase();
+        const isSelected = activeUpdate && activeUpdate.id === upd.id;
+        
+        const card = document.createElement('div');
+        card.id = upd.id;
+        card.className = `update-card ${typeClass} ${isSelected ? 'selected' : ''}`;
+        
+        // Render Calendar icon inside the date block
+        card.innerHTML = `
+          <div class="update-card-header">
+            <div class="update-meta">
+              <span class="badge ${typeClass}">${upd.type}</span>
+              <span class="update-date">
+                <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11z"/></svg>
+                ${upd.date}
+              </span>
+            </div>
+          </div>
+          <div class="update-card-content">
+            ${upd.html_content}
+          </div>
+          <div class="update-card-footer">
+            <button class="btn-select-tweet" onclick="selectUpdate('${upd.id}')">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              <span>${isSelected ? 'Selected' : 'Select to Tweet'}</span>
+            </button>
+          </div>
+        `;
+        
+        feed.appendChild(card);
+      });
+      
+      document.getElementById('stat-visible').textContent = updates.length;
+    }
+
+    // Filter Feed based on search query and categories
+    function filterUpdates() {
+      const query = document.getElementById('search-input').value.toLowerCase().trim();
+      
+      // Get list of active categories
+      const activeCats = [];
+      if (document.getElementById('cat-feature').checked) activeCats.push('Feature');
+      if (document.getElementById('cat-announcement').checked) activeCats.push('Announcement');
+      if (document.getElementById('cat-changed').checked) activeCats.push('Changed');
+      if (document.getElementById('cat-fixed').checked) activeCats.push('Fixed');
+      if (document.getElementById('cat-deprecated').checked) activeCats.push('Deprecated');
+      
+      const filtered = allUpdates.filter(upd => {
+        const matchesCategory = activeCats.includes(upd.type) || (!['Feature', 'Announcement', 'Changed', 'Fixed', 'Deprecated'].includes(upd.type) && activeCats.includes('Update'));
+        const matchesSearch = query === '' || 
+          upd.plain_text.toLowerCase().includes(query) || 
+          upd.date.toLowerCase().includes(query) || 
+          upd.type.toLowerCase().includes(query);
+          
+        return matchesCategory && matchesSearch;
+      });
+      
+      renderFeed(filtered);
+    }
+
+    // Select an update to compose a tweet
+    function selectUpdate(id) {
+      // Find the update in the local list
+      const selected = allUpdates.find(u => u.id === id);
+      if (!selected) return;
+
+      activeUpdate = selected;
+      isUserEdited = false; // Reset editing state
+      
+      // Highlight current card, deselect others
+      document.querySelectorAll('.update-card').forEach(card => {
+        if (card.id === id) {
+          card.classList.add('selected');
+          const btn = card.querySelector('.btn-select-tweet span');
+          if (btn) btn.textContent = 'Selected';
+        } else {
+          card.classList.remove('selected');
+          const btn = card.querySelector('.btn-select-tweet span');
+          if (btn) btn.textContent = 'Select to Tweet';
+        }
+      });
+      
+      // Show composer
+      document.getElementById('composer-placeholder').style.display = 'none';
+      const composer = document.getElementById('composer-active');
+      composer.style.display = 'flex';
+      
+      // Set reference card data
+      const badge = document.getElementById('ref-category');
+      badge.className = `badge ${selected.type.toLowerCase()}`;
+      badge.textContent = selected.type;
+      
+      document.getElementById('ref-date').textContent = selected.date;
+      document.getElementById('ref-text').textContent = selected.plain_text;
+      
+      // Generate draft
+      regenerateTweetDraft();
+      showToast(`Selected update from ${selected.date}`);
+    }
+
+    // Formulate the Tweet Text based on activeUpdate and configurations
+    function regenerateTweetDraft() {
+      if (!activeUpdate || isUserEdited) return;
+      
+      const categoryEmoji = {
+        "Feature": "🚀",
+        "Announcement": "📢",
+        "Changed": "🔄",
+        "Fixed": "🛠️",
+        "Deprecated": "⚠️",
+        "Update": "📝"
+      }[activeUpdate.type] || "📝";
+      
+      let header = `Google Cloud BigQuery Update (${activeUpdate.date}):\n\n`;
+      let typeText = `${categoryEmoji} [${activeUpdate.type}] `;
+      
+      let includeLink = document.getElementById('opt-include-link').checked;
+      let includeHashtags = document.getElementById('opt-include-hashtags').checked;
+      
+      let linkText = includeLink ? `\n\nRead more: ${activeUpdate.link}` : "";
+      let hashtagsText = includeHashtags ? `\n\n#BigQuery #GoogleCloud #GCP` : "";
+      
+      // Calculate max length of description to fit the 280 limit
+      const reservedLength = header.length + typeText.length + linkText.length + hashtagsText.length;
+      const maxDescLength = 280 - reservedLength;
+      
+      let description = activeUpdate.plain_text;
+      if (description.length > maxDescLength) {
+        description = description.substring(0, maxDescLength - 3) + "...";
+      }
+      
+      const tweetContent = `${header}${typeText}${description}${linkText}${hashtagsText}`;
+      document.getElementById('tweet-content').value = tweetContent;
+      
+      updateCharCount();
+    }
+
+    // Keep Track of Character count and validation
+    function handleTextareaInput() {
+      isUserEdited = true; // Mark as edited by user
+      updateCharCount();
+    }
+
+    function updateCharCount() {
+      const textarea = document.getElementById('tweet-content');
+      const count = textarea.value.length;
+      const counter = document.getElementById('char-counter');
+      const tweetBtn = document.getElementById('btn-tweet');
+      
+      counter.textContent = `${count} / 280`;
+      
+      // Color coding & buttons active status
+      if (count > 280) {
+        counter.className = 'char-counter danger';
+        tweetBtn.disabled = true;
+      } else if (count > 250) {
+        counter.className = 'char-counter warning';
+        tweetBtn.disabled = false;
+      } else {
+        counter.className = 'char-counter';
+        tweetBtn.disabled = count === 0;
+      }
+    }
+
+    // Publish to X (Twitter) Web Intent
+    function publishTweet() {
+      const tweetText = document.getElementById('tweet-content').value;
+      if (!tweetText || tweetText.length > 280) return;
+      
+      const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
+      window.open(twitterUrl, '_blank');
+      showToast('Redirected to Twitter to publish!');
+    }
+
+    // Initial Startup Fetch
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchUpdates();
+    });
+  </script>
+</body>
+</html>
